@@ -36,7 +36,7 @@ websites can't call the API from a browser (comma-separated, no trailing slash):
 ```bash
 gcloud run deploy viv-penguin-backend --source . --region us-central1 \
   --allow-unauthenticated --set-secrets ATLAS_URI=atlas-uri:latest \
-  --set-env-vars ALLOWED_ORIGINS=https://YOUR-FRONTEND-DOMAIN
+  --set-env-vars ALLOWED_ORIGINS=https://vivpenguin.com,https://www.vivpenguin.com
 ```
 
 It prints the service URL (`https://viv-penguin-backend-....run.app`). Check `<URL>/healthz` returns `ok`.
