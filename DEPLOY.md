@@ -15,14 +15,14 @@ outgoing IP. (App Engine most likely needed this already.)
 
 ## 2. Create the Cloud Run service (also sets up auto-deploy)
 
-This deploys from the `main` branch, so merge this branch into `main` first.
+This deploys from the `master` branch, so merge this branch into `master` first.
 The live site is unaffected: it keeps using App Engine until step 4.
 
 **Cloud Run → Deploy container → Service** (enable APIs if asked):
 
 1. Choose **Continuously deploy from a repository** → **Set up with Cloud Build**
    - Provider GitHub → authenticate → repository `keithlwill/viv-penguin-backend`
-   - Branch `^main$`, build type **Dockerfile**, source location `/Dockerfile`
+   - Branch `^master$`, build type **Dockerfile**, source location `/Dockerfile`
 2. Service name `viv-penguin-backend`, region `us-central1`
 3. Authentication: **Allow public access** (the website calls it directly)
 4. Billing **Request-based**, minimum instances `0`
@@ -34,7 +34,7 @@ The live site is unaffected: it keeps using App Engine until step 4.
 6. **Create**
 
 The first build takes a few minutes. Then open the URL at the top of the service
-page followed by `/healthz`; it should say `ok`. Every later merge to `main`
+page followed by `/healthz`; it should say `ok`. Every later merge to `master`
 redeploys automatically (watch under **Cloud Build → History**).
 
 ## 3. Point the website at it

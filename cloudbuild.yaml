@@ -1,4 +1,4 @@
-# Auto-deploy: a Cloud Build trigger runs this on every push to main.
+# Auto-deploy: a Cloud Build trigger runs this on every push to master.
 # Builds the Docker image and rolls it out to Cloud Run. The service's
 # settings (secrets, ALLOWED_ORIGINS) carry over from the last revision.
 substitutions:
