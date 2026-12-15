@@ -2,8 +2,8 @@ const mongoose = require("mongoose");
 
 const countSchema = new mongoose.Schema({
   count: {
-    type: Number, 
-    require: true,
+    type: Number,
+    required: true,
   },
 });
 
