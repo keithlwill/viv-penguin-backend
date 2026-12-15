@@ -1,37 +1,62 @@
 # Deploying to Cloud Run
 
 Replaces the old App Engine deploy (`app.yaml`, Node 16, which is end-of-life).
-The service now runs on Node 24 from the `Dockerfile`.
+The service runs on Node 24 from the `Dockerfile`. Everything below is done in
+the browser at https://console.cloud.google.com with the `viv-penguin` project selected.
 
-## One-time setup
+## 1. Store the database password
 
-```bash
-gcloud config set project viv-penguin
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
-```
+**Security → Secret Manager** (enable the API if asked) → **Create secret**
+- Name: `atlas-uri`
+- Secret value: your MongoDB Atlas connection string (the one with the new password)
 
-Store the MongoDB connection string as a secret (same value as `ATLAS_URI` in your `.env`):
+MongoDB Atlas → **Network Access** must allow `0.0.0.0/0`: Cloud Run has no fixed
+outgoing IP. (App Engine most likely needed this already.)
 
-```bash
-printf '%s' 'mongodb+srv://...' | gcloud secrets create atlas-uri --data-file=-
-```
+## 2. Create the Cloud Run service (also sets up auto-deploy)
 
-Let Cloud Run's service account read it:
+This deploys from the `main` branch, so merge this branch into `main` first.
+The live site is unaffected: it keeps using App Engine until step 4.
 
-```bash
-PROJECT_NUMBER=$(gcloud projects describe viv-penguin --format='value(projectNumber)')
-gcloud secrets add-iam-policy-binding atlas-uri \
-  --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
-  --role=roles/secretmanager.secretAccessor
-```
+**Cloud Run → Deploy container → Service** (enable APIs if asked):
 
-MongoDB Atlas: Cloud Run doesn't have a fixed outgoing IP, so Atlas → Network Access
-must allow `0.0.0.0/0` (App Engine most likely needed this already).
+1. Choose **Continuously deploy from a repository** → **Set up with Cloud Build**
+   - Provider GitHub → authenticate → repository `keithlwill/viv-penguin-backend`
+   - Branch `^main$`, build type **Dockerfile**, source location `/Dockerfile`
+2. Service name `viv-penguin-backend`, region `us-central1`
+3. Authentication: **Allow public access** (the website calls it directly)
+4. Billing **Request-based**, minimum instances `0`
+5. Open **Containers, Volumes, Networking, Security** → **Variables & Secrets**
+   - Environment variable: `ALLOWED_ORIGINS` = `https://vivpenguin.com,https://www.vivpenguin.com`
+   - **Reference a secret**: name `ATLAS_URI`, secret `atlas-uri`, version `latest`,
+     exposed as an environment variable. If it warns the service account lacks
+     access, click **Grant**.
+6. **Create**
 
-## First deploy
+The first build takes a few minutes. Then open the URL at the top of the service
+page followed by `/healthz`; it should say `ok`. Every later merge to `main`
+redeploys automatically (watch under **Cloud Build → History**).
 
-Set `ALLOWED_ORIGINS` to the address(es) the frontend is served from, so other
-websites can't call the API from a browser (comma-separated, no trailing slash):
+## 3. Point the website at it
+
+Netlify → the site → **Site configuration → Environment variables** →
+`REACT_APP_API_URL` = the Cloud Run URL (no trailing slash). Then merge the
+frontend's `cloud-run-migration` branch into `main` so Netlify rebuilds.
+
+## 4. Retire App Engine
+
+Once vivpenguin.com works (click, Load more, people search):
+**App Engine → Settings → Disable application**, so it stops billing.
+
+## Changing settings later
+
+Cloud Run → `viv-penguin-backend` → **Edit & deploy new revision** →
+Variables & Secrets. To use a new database password: Secret Manager →
+`atlas-uri` → **New version**, then deploy a new revision.
+
+## Command-line alternative
+
+If you prefer the terminal (or Cloud Shell, the `>_` button in the console):
 
 ```bash
 gcloud run deploy viv-penguin-backend --source . --region us-central1 \
@@ -39,35 +64,8 @@ gcloud run deploy viv-penguin-backend --source . --region us-central1 \
   --set-env-vars ALLOWED_ORIGINS=https://vivpenguin.com,https://www.vivpenguin.com
 ```
 
-It prints the service URL (`https://viv-penguin-backend-....run.app`). Check `<URL>/healthz` returns `ok`.
-To change the allowed sites later:
-`gcloud run services update viv-penguin-backend --region us-central1 --update-env-vars ALLOWED_ORIGINS=...`
-
-## Auto-deploy on every push to main
-
-After the first deploy (it creates the image registry this uses):
-
-1. Console → Cloud Build → Triggers → **Connect repository**, pick GitHub and
-   `keithlwill/viv-penguin-backend`.
-2. **Create trigger**: event *Push to a branch*, branch `^main$`, configuration
-   *Cloud Build configuration file*, location `cloudbuild.yaml`. Region `us-central1`.
-3. Give the trigger's service account (shown on the trigger) these roles in IAM:
-   Cloud Run Developer, Service Account User, Artifact Registry Writer, Logs Writer.
-
-From then on, merging to `main` deploys. Watch runs under Cloud Build → History.
-
-## Point the frontend at it
-
-In the `viv-penguin` repo, build with the new URL and redeploy the frontend:
-
-```bash
-REACT_APP_API_URL=https://viv-penguin-backend-....run.app npm run build
-```
-
-## Retire App Engine
-
-Once the frontend is on the new URL and working, stop the old App Engine app
-(Console → App Engine → Settings → Disable application) so it stops billing.
+`cloudbuild.yaml` is for a hand-made Cloud Build trigger with that setup; the
+console's continuous deployment (step 2) doesn't need it.
 
 ## API
 
