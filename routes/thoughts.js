@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Thoughts = require("../models/thoughts.model");
+const rateLimit = require("../rateLimit");
 const router = new express.Router();
 
 const DEFAULT_LIMIT = 50;
@@ -25,8 +26,9 @@ router.get("/", async (req, res) => {
     res.send(ret);
 });
 
-// When someone thinks about Viv, push that to db
-router.post("/", async (req, res) => {
+// When someone thinks about Viv, push that to db (one per second per visitor).
+// This is also what the total counts.
+router.post("/", rateLimit({ windowMs: 1000 }), async (req, res) => {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
         return res.status(400).send({ error: "name is required" });
